@@ -241,11 +241,6 @@ def path_matches(path: str, pattern: str) -> bool:
     normalized_pattern = pattern.replace("\\", "/").strip()
     if not normalized_pattern:
         return False
-    if normalized_pattern.endswith("/**"):
-        prefix = normalized_pattern[:-3].rstrip("/")
-        return normalized_path == prefix or normalized_path.startswith(f"{prefix}/")
-    if normalized_pattern.endswith("/"):
-        return normalized_path.startswith(normalized_pattern)
     if normalized_pattern.startswith("**/"):
         suffix = normalized_pattern[3:]
         if any(token in suffix for token in "*?[]"):
@@ -253,6 +248,11 @@ def path_matches(path: str, pattern: str) -> bool:
                 normalized_path, normalized_pattern
             )
         return normalized_path == suffix or normalized_path.endswith(f"/{suffix}")
+    if normalized_pattern.endswith("/**"):
+        prefix = normalized_pattern[:-3].rstrip("/")
+        return normalized_path == prefix or normalized_path.startswith(f"{prefix}/")
+    if normalized_pattern.endswith("/"):
+        return normalized_path.startswith(normalized_pattern)
     if any(token in normalized_pattern for token in "*?[]"):
         return fnmatchcase(normalized_path, normalized_pattern)
     return normalized_path == normalized_pattern or normalized_path.startswith(

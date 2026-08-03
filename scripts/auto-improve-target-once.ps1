@@ -1275,6 +1275,13 @@ function Test-PathPattern {
   if (-not $normalizedPattern) {
     return $false
   }
+  if ($normalizedPattern.StartsWith("**/")) {
+    $suffix = $normalizedPattern.Substring(3)
+    if ($suffix.Contains("*") -or $suffix.Contains("?") -or $suffix.Contains("[")) {
+      return $normalizedPath -like $suffix -or $normalizedPath -like $normalizedPattern
+    }
+    return $normalizedPath -eq $suffix -or $normalizedPath.EndsWith("/$suffix")
+  }
   if ($normalizedPattern.EndsWith("/**")) {
     $prefix = $normalizedPattern.Substring(0, $normalizedPattern.Length - 3).TrimEnd("/")
     return $normalizedPath -eq $prefix -or $normalizedPath.StartsWith("$prefix/")
@@ -1304,20 +1311,38 @@ function Test-AnyPathPattern {
 function Get-DiffLineCount {
   param(
     [string]$TargetRoot,
-    [string[]]$ChangedFiles
+    [string[]]$ChangedFiles,
+    [string]$BaseRef = ""
   )
   if ($ChangedFiles.Count -eq 0) {
     return 0
   }
   Push-Location $TargetRoot
   try {
-    $lines = git diff --numstat -- $ChangedFiles
+    $diffArguments = @("diff", "--numstat")
+    if ($BaseRef) {
+      $diffArguments += $BaseRef
+    }
+    $diffArguments += "--"
+    $diffArguments += $ChangedFiles
+    $lines = git @diffArguments
+    if ($LASTEXITCODE -ne 0) {
+      throw "git diff --numstat failed."
+    }
     $total = 0
     foreach ($line in $lines) {
       $parts = $line -split "`t"
       if ($parts.Count -lt 3) { continue }
       if ($parts[0] -match "^\d+$") { $total += [int]$parts[0] }
       if ($parts[1] -match "^\d+$") { $total += [int]$parts[1] }
+    }
+    $untracked = @(git ls-files --others --exclude-standard -- $ChangedFiles)
+    if ($LASTEXITCODE -ne 0) {
+      throw "git ls-files --others failed."
+    }
+    foreach ($path in $untracked) {
+      if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+      $total += (Get-Content -LiteralPath $path | Measure-Object -Line).Lines
     }
     return $total
   }
@@ -1386,7 +1411,8 @@ function Assert-AllowedChanges {
     [string[]]$AllowedPathPatterns,
     [string[]]$DeniedPathPatterns,
     [int]$MaxFiles,
-    [int]$MaxLines
+    [int]$MaxLines,
+    [string]$BaseRef = ""
   )
   $blocked = @()
   $denied = @()
@@ -1409,7 +1435,7 @@ function Assert-AllowedChanges {
     throw "Refusing to publish too many files: $($ChangedFiles.Count) > $MaxFiles"
   }
   if ($MaxLines -gt 0) {
-    $lineCount = Get-DiffLineCount -TargetRoot $TargetRoot -ChangedFiles $ChangedFiles
+    $lineCount = Get-DiffLineCount -TargetRoot $TargetRoot -ChangedFiles $ChangedFiles -BaseRef $BaseRef
     if ($lineCount -gt $MaxLines) {
       throw "Refusing to publish too many changed lines: $lineCount > $MaxLines"
     }
@@ -1612,7 +1638,8 @@ try {
     -AllowedPathPatterns $AllowedPathPatterns `
     -DeniedPathPatterns $DeniedPathPatterns `
     -MaxFiles $MaxFiles `
-    -MaxLines $MaxLines
+    -MaxLines $MaxLines `
+    -BaseRef $BaseBranch
 
   foreach ($command in $TargetVerifyCommands) {
     Invoke-CommandLine -Command $command -WorkingDirectory $TargetRoot
@@ -1808,13 +1835,18 @@ try {
       }
       $responsePatchPath = Get-AttemptArtifactPath -Name "review-response" -Attempt $reviewAttempt -Extension "patch"
       Save-PatchArtifact -TargetRoot $TargetRoot -OutputPath $responsePatchPath
+      $cumulativeChanged = @(
+        @(Get-PullRequestChangedFiles -TargetRoot $TargetRoot -BaseBranch $BaseBranch) + $responseChanged |
+          Sort-Object -Unique
+      )
       Assert-AllowedChanges `
         -TargetRoot $TargetRoot `
-        -ChangedFiles $responseChanged `
+        -ChangedFiles $cumulativeChanged `
         -AllowedPathPatterns $AllowedPathPatterns `
         -DeniedPathPatterns $DeniedPathPatterns `
         -MaxFiles $MaxFiles `
-        -MaxLines $MaxLines
+        -MaxLines $MaxLines `
+        -BaseRef $BaseBranch
 
       foreach ($command in $TargetVerifyCommands) {
         Invoke-CommandLine -Command $command -WorkingDirectory $TargetRoot
@@ -1856,6 +1888,15 @@ try {
   }
 
   if ($ResolvedAutoMerge -and $Risk.publish_mode -eq "pull_request") {
+    $finalChanged = Get-PullRequestChangedFiles -TargetRoot $TargetRoot -BaseBranch $BaseBranch
+    Assert-AllowedChanges `
+      -TargetRoot $TargetRoot `
+      -ChangedFiles $finalChanged `
+      -AllowedPathPatterns $AllowedPathPatterns `
+      -DeniedPathPatterns $DeniedPathPatterns `
+      -MaxFiles $MaxFiles `
+      -MaxLines $MaxLines `
+      -BaseRef $BaseBranch
     Invoke-CommandLine -Command "gh pr checks $prNumber --repo $TargetRepo --watch" -WorkingDirectory $TargetRoot
 
     $headSha = Get-GitOutput -Arguments @("rev-parse", "HEAD") -WorkingDirectory $TargetRoot
