@@ -45,6 +45,7 @@ $env:Path = @(
 
 $BotRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 . (Join-Path $PSScriptRoot "lib\profile-goal.ps1")
+. (Join-Path $PSScriptRoot "lib\git-changes.ps1")
 $RunId = "$(Get-Date -Format "yyyyMMdd-HHmmss-fff")-$PID-$(([guid]::NewGuid().ToString("N")).Substring(0, 8))"
 $LogDir = Join-Path $BotRoot "runs\scheduler"
 $LockDir = Join-Path $LogDir "auto-improve.lock"
@@ -1836,8 +1837,7 @@ try {
       $responsePatchPath = Get-AttemptArtifactPath -Name "review-response" -Attempt $reviewAttempt -Extension "patch"
       Save-PatchArtifact -TargetRoot $TargetRoot -OutputPath $responsePatchPath
       $cumulativeChanged = @(
-        @(Get-PullRequestChangedFiles -TargetRoot $TargetRoot -BaseBranch $BaseBranch) + $responseChanged |
-          Sort-Object -Unique
+        Get-NetPullRequestChangedFiles -TargetRoot $TargetRoot -BaseBranch $BaseBranch
       )
       Assert-AllowedChanges `
         -TargetRoot $TargetRoot `
