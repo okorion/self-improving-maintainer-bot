@@ -51,6 +51,6 @@
     "*.key"
   ],
   "maxFiles": 12,
-  "maxLines": 300,
+  "maxLines": 500,
   "autoMerge": false
 }
