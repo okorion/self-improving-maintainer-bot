@@ -36,7 +36,8 @@
 ### 1.1. 로컬 설치
 
 ```powershell
-cd outputs\self-improving-maintainer-bot
+git clone https://github.com/okorion/self-improving-maintainer-bot.git
+cd self-improving-maintainer-bot
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -U pip
@@ -46,7 +47,8 @@ python -m pip install -e .
 macOS/Linux:
 
 ```bash
-cd outputs/self-improving-maintainer-bot
+git clone https://github.com/okorion/self-improving-maintainer-bot.git
+cd self-improving-maintainer-bot
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -U pip
