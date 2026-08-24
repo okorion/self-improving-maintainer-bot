@@ -40,7 +40,7 @@ Settings > Actions > General에서 확인합니다.
 - Workflow permissions: Read repository contents and packages permissions
 - Allow GitHub Actions to create and approve pull requests: 끄기
 
-기본 `GITHUB_TOKEN` 권한은 read-only로 둡니다. 자동 PR workflow도 `contents: read`만 선언하고, branch push와 PR 생성은 `BOT_GITHUB_TOKEN`을 확인하는 step과 PR 생성 step에서만 별도 PAT를 사용합니다. 이슈 라벨링처럼 `GITHUB_TOKEN` 쓰기가 실제로 필요한 workflow만 `issues: write`를 선언합니다.
+기본 `GITHUB_TOKEN` 권한은 read-only로 둡니다. 자동 PR workflow도 `contents: read`만 선언합니다. token 가용성 확인 step에는 server-side boolean만 전달하고, PAT 원문은 실제 branch push와 PR 생성을 수행하는 `create-pull-request` step에만 전달합니다. 이슈 라벨링처럼 `GITHUB_TOKEN` 쓰기가 실제로 필요한 workflow만 `issues: write`를 선언합니다.
 
 자동 PR을 운영하려면 위 Actions 설정과 별도로 `BOT_GITHUB_TOKEN` secret을 추가하세요. 이 secret은 OpenAI API 호출과 무관하며, GitHub에서 PR branch와 PR을 만들기 위한 권한입니다.
 

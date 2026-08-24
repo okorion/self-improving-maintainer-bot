@@ -40,21 +40,15 @@ jobs:
       - name: Check bot token availability
         id: bot-token
         env:
-          BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
+          BOT_TOKEN_AVAILABLE: ${{ secrets.BOT_GITHUB_TOKEN != '' }}
         run: |
-          if [ -n "$BOT_GITHUB_TOKEN" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "available=$BOT_TOKEN_AVAILABLE" >> "$GITHUB_OUTPUT"
 
       - name: Create pull request
         if: steps.bot-token.outputs.available == 'true'
         uses: peter-evans/create-pull-request@v8
-        env:
-          BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
         with:
-          token: ${{ env.BOT_GITHUB_TOKEN }}
+          token: ${{ secrets.BOT_GITHUB_TOKEN }}
           commit-message: "[docs] 프로젝트 상태 대시보드 갱신"
           title: "[docs] 프로젝트 상태 대시보드 갱신"
           body: |
