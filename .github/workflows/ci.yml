@@ -23,6 +23,9 @@ jobs:
           python -m pip install -U pip
           python -m pip install -e .
 
+      - name: Test workflow trust boundaries
+        run: python -m unittest discover -s tests -p "test_*.py"
+
       - name: Smoke check
         run: python -m self_maintainer_bot.cli smoke-check
 

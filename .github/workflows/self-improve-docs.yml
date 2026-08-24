@@ -4,14 +4,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   propose:
     runs-on: ubuntu-latest
-    env:
-      BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -30,9 +27,22 @@ jobs:
       - name: Write proposal
         run: python -m self_maintainer_bot.cli propose-improvement --dry-run
 
+      - name: Check bot token availability
+        id: bot-token
+        env:
+          BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
+        run: |
+          if [ -n "$BOT_GITHUB_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create pull request
-        if: env.BOT_GITHUB_TOKEN != ''
+        if: steps.bot-token.outputs.available == 'true'
         uses: peter-evans/create-pull-request@v8
+        env:
+          BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
         with:
           token: ${{ env.BOT_GITHUB_TOKEN }}
           commit-message: "[docs] 자가 개선 제안 추가"
@@ -51,6 +61,6 @@ jobs:
             proposals/**
 
       - name: Skip pull request without bot token
-        if: env.BOT_GITHUB_TOKEN == ''
+        if: steps.bot-token.outputs.available != 'true'
         run: |
           echo "::notice title=BOT_GITHUB_TOKEN 없음::자동 PR을 생성하려면 BOT_GITHUB_TOKEN을 설정하세요."

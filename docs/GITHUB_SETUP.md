@@ -10,7 +10,13 @@ Settings > Secrets and variables > Actions > Repository secrets에서 추가합�
 
 - `BOT_GITHUB_TOKEN`: 자동화가 PR을 만들 때 권장됩니다.
 
-`BOT_GITHUB_TOKEN`은 GitHub fine-grained personal access token 또는 GitHub App token을 넣습니다. 최소 권한은 이 저장소의 `Contents: Read and write`, `Pull requests: Read and write`, `Issues: Read and write`입니다.
+`BOT_GITHUB_TOKEN`은 GitHub fine-grained personal access token 또는 GitHub App token을 넣습니다. 최소 권한은 이 저장소 하나에 대한 다음 권한입니다.
+
+- Contents: Read and write
+- Pull requests: Read and write
+- Metadata: Read-only
+
+이 token에는 `Issues: Read and write`가 필요하지 않습니다. 이슈 이벤트 payload를 읽고 처리하는 단계는 별도 PAT 쓰기 권한을 사용하지 않습니다.
 
 중요: `GITHUB_TOKEN`으로 만든 PR은 GitHub의 재귀 실행 방지 때문에 후속 PR 체크가 `action_required`로 멈출 수 있습니다. 이 템플릿의 PR 생성 workflow는 `BOT_GITHUB_TOKEN`이 있을 때만 PR을 만들고, 없으면 notice만 남깁니다.
 
@@ -32,9 +38,9 @@ Settings > Actions > General에서 확인합니다.
 
 - Actions permissions: Allow all actions and reusable workflows
 - Workflow permissions: Read repository contents and packages permissions
-- Allow GitHub Actions to create and approve pull requests: 켜기
+- Allow GitHub Actions to create and approve pull requests: 끄기
 
-기본 권한은 read-only로 두고, 필요한 workflow에서만 `contents: write`, `pull-requests: write`, `issues: write`를 선언합니다.
+기본 `GITHUB_TOKEN` 권한은 read-only로 둡니다. 자동 PR workflow도 `contents: read`만 선언하고, branch push와 PR 생성은 `BOT_GITHUB_TOKEN`을 확인하는 step과 PR 생성 step에서만 별도 PAT를 사용합니다. 이슈 라벨링처럼 `GITHUB_TOKEN` 쓰기가 실제로 필요한 workflow만 `issues: write`를 선언합니다.
 
 자동 PR을 운영하려면 위 Actions 설정과 별도로 `BOT_GITHUB_TOKEN` secret을 추가하세요. 이 secret은 OpenAI API 호출과 무관하며, GitHub에서 PR branch와 PR을 만들기 위한 권한입니다.
 
@@ -129,17 +135,16 @@ python -m self_maintainer_bot.cli sync-labels --repo OWNER/REPO
 
 필요 권한:
 
-- `contents: write`
-- `pull-requests: write`
-- `issues: read`
+- 기본 `GITHUB_TOKEN`: `contents: read`
+- `BOT_GITHUB_TOKEN`: 이 저장소의 `Contents: Read and write`, `Pull requests: Read and write`
 
-이 workflow는 이슈 본문을 실행하지 않고 JSONL eval case로만 변환합니다.
+이 workflow는 `eval` 라벨과 함께 작성자의 `author_association`이 `OWNER`, `MEMBER`, `COLLABORATOR` 중 하나일 때만 실행됩니다. 공개 이슈 양식이 자동으로 `eval` 라벨을 붙이더라도 외부 작성자는 PR 경로를 열 수 없습니다. 이슈 본문은 실행하지 않고 JSONL eval case로만 변환합니다.
 
 ## 7. 첫 실행 순서
 
 1. `Sync Labels` 실행
 2. `Docs Bot Eval` dry-run 실행
-3. 자동 PR을 쓸 예정이면 `BOT_GITHUB_TOKEN` secret 추가
+3. 자동 PR을 쓸 예정이면 위 최소 권한으로 새로 검증한 `BOT_GITHUB_TOKEN` secret 추가
 4. 테스트 이슈 생성
 5. 이슈에 라벨이 붙는지 확인
 6. `Eval failure` 이슈 생성 후 eval 추가 PR 확인
@@ -149,6 +154,8 @@ python -m self_maintainer_bot.cli sync-labels --repo OWNER/REPO
 
 - `GITHUB_TOKEN`: GitHub Actions가 기본 제공하는 토큰입니다. 이슈 라벨링처럼 단순한 작업에는 충분합니다.
 - `BOT_GITHUB_TOKEN`: 자동화가 만든 PR에도 일반 PR 체크가 돌게 하려면 필요합니다.
+
+`Eval From Issue`를 비활성화해 둔 경우 token 권한을 검증하거나 회전한 뒤에만 재활성화를 검토하세요.
 
 ## 9. 문제 해결
 
