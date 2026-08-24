@@ -5,16 +5,14 @@ on:
     types: [opened, edited, labeled]
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: read
+  contents: read
 
 jobs:
   add-eval:
-    if: contains(github.event.issue.labels.*.name, 'eval')
+    if: >-
+      contains(github.event.issue.labels.*.name, 'eval') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
-    env:
-      BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -48,11 +46,18 @@ jobs:
       - name: Validate eval file
         run: python -m self_maintainer_bot.cli validate-evals
 
+      - name: Check bot token availability
+        id: bot-token
+        env:
+          BOT_TOKEN_AVAILABLE: ${{ secrets.BOT_GITHUB_TOKEN != '' }}
+        run: |
+          echo "available=$BOT_TOKEN_AVAILABLE" >> "$GITHUB_OUTPUT"
+
       - name: Create pull request
-        if: env.BOT_GITHUB_TOKEN != ''
+        if: steps.bot-token.outputs.available == 'true'
         uses: peter-evans/create-pull-request@v8
         with:
-          token: ${{ env.BOT_GITHUB_TOKEN }}
+          token: ${{ secrets.BOT_GITHUB_TOKEN }}
           commit-message: "[test] 이슈 기반 문서 eval 추가 #${{ github.event.issue.number }}"
           title: "[test] 이슈 기반 문서 eval 추가 #${{ github.event.issue.number }}"
           body: |
@@ -69,6 +74,6 @@ jobs:
             evals/docs_qa.jsonl
 
       - name: Skip pull request without bot token
-        if: env.BOT_GITHUB_TOKEN == ''
+        if: steps.bot-token.outputs.available != 'true'
         run: |
           echo "::notice title=BOT_GITHUB_TOKEN 없음::자동 PR을 생성하려면 BOT_GITHUB_TOKEN을 설정하세요."

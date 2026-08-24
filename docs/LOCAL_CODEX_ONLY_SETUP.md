@@ -129,8 +129,9 @@ Fine-grained personal access token 권장 설정:
 - Repository access: 대상 bot repo만 선택
 - Contents: Read and write
 - Pull requests: Read and write
-- Issues: Read and write
 - Metadata: Read-only
+
+`BOT_GITHUB_TOKEN`에는 Issues write 권한이 필요하지 않습니다. 이슈 라벨 작업은 해당 workflow의 기본 `GITHUB_TOKEN` 권한으로 분리합니다.
 
 설정 위치:
 

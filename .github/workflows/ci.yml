@@ -21,7 +21,13 @@ jobs:
       - name: Install
         run: |
           python -m pip install -U pip
-          python -m pip install -e .
+          python -m pip install -e ".[test]"
+
+      - name: Validate GitHub Actions syntax
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+      - name: Test workflow trust boundaries
+        run: python -m unittest discover -s tests -p "test_*.py"
 
       - name: Smoke check
         run: python -m self_maintainer_bot.cli smoke-check
