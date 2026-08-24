@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -69,6 +70,12 @@ def load_workflow(name: str) -> dict[str, Any]:
     if not isinstance(loaded, dict):
         raise TypeError(f"workflow must be a mapping: {path}")
     return loaded
+
+
+def workflow_paths(directory: Path = WORKFLOW_DIR) -> tuple[Path, ...]:
+    """Return every workflow extension accepted by GitHub Actions."""
+
+    return tuple(sorted((*directory.glob("*.yml"), *directory.glob("*.yaml"))))
 
 
 def event_names(workflow: dict[str, Any]) -> set[str]:
@@ -253,7 +260,7 @@ def ast_operators(node: tuple[Any, ...]) -> list[str]:
 
 class WorkflowStructureTests(unittest.TestCase):
     def test_github_loader_preserves_on_as_a_string_key(self) -> None:
-        for path in WORKFLOW_DIR.glob("*.yml"):
+        for path in workflow_paths():
             workflow = load_workflow(path.name)
             with self.subTest(workflow=path.name):
                 self.assertIn("on", workflow)
@@ -265,7 +272,7 @@ class WorkflowStructureTests(unittest.TestCase):
                 self.assertEqual(event_names(load_workflow(name)), expected_events)
 
     def test_pull_request_target_is_forbidden_and_fork_workflows_have_no_pat(self) -> None:
-        for path in WORKFLOW_DIR.glob("*.yml"):
+        for path in workflow_paths():
             workflow = load_workflow(path.name)
             events = event_names(workflow)
             references = scalar_references(workflow)
@@ -273,6 +280,18 @@ class WorkflowStructureTests(unittest.TestCase):
                 self.assertNotIn("pull_request_target", events)
                 if events & {"pull_request", "pull_request_target"}:
                     self.assertEqual(references, [])
+
+    def test_workflow_discovery_includes_yml_and_yaml(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            (directory / "first.yml").touch()
+            (directory / "second.yaml").touch()
+            (directory / "ignored.txt").touch()
+
+            self.assertEqual(
+                [path.name for path in workflow_paths(directory)],
+                ["first.yml", "second.yaml"],
+            )
 
 
 class EvalIssueTrustTests(unittest.TestCase):
@@ -372,7 +391,7 @@ class TokenBoundaryTests(unittest.TestCase):
     def test_no_other_workflow_references_bot_token(self) -> None:
         actual = {
             path.name
-            for path in WORKFLOW_DIR.glob("*.yml")
+            for path in workflow_paths()
             if scalar_references(load_workflow(path.name))
         }
         self.assertEqual(actual, set(PR_WORKFLOW_TRIGGERS))
